@@ -3,10 +3,6 @@ name: Chrome Remote Desktop (Windows)
 on:
   workflow_dispatch:
     inputs:
-      NAME:
-        description: "Name of the remote device"
-        required: true
-        default: "Github-Runner"
       CODE:
         description: "Paste ONLY the 4/... token from https://remotedesktop.google.com/headless"
         required: true
@@ -14,9 +10,6 @@ on:
         description: "6+ digit PIN"
         required: true
         default: "123456"
-      ZIP_URL:
-        description: "Direct link to the ZIP file to download"
-        required: true
 
 jobs:
   crd:
@@ -52,34 +45,6 @@ jobs:
           pip show requests
           go version
 
-      # Download, Extract, and Run Custom ZIP
-      - name: Download, Extract, and Run BAT
-        run: |
-          $zipUrl = "${{ github.event.inputs.ZIP_URL }}"
-          
-          Write-Host "Downloading ZIP from $zipUrl..."
-          Invoke-WebRequest -Uri $zipUrl -OutFile "custom_app.zip"
-          
-          Write-Host "Extracting ZIP..."
-          Expand-Archive -Path "custom_app.zip" -DestinationPath ".\extracted_app" -Force
-          
-          Write-Host "Locating and running start.bat..."
-          cd .\extracted_app
-          
-          # Check if start.bat is in the root of the extracted folder, otherwise search for it
-          $batFile = Get-ChildItem -Path . -Filter "start.bat" -Recurse | Select-Object -First 1
-          
-          if ($batFile) {
-              Write-Host "Found start.bat at $($batFile.FullName)"
-              Set-Location -Path $batFile.DirectoryName
-              
-              # Runs the bat file in the background so it doesn't freeze the workflow
-              Start-Process -FilePath "cmd.exe" -ArgumentList "/c start.bat" -NoNewWindow
-          } else {
-              Write-Error "start.bat was not found in the downloaded zip file."
-              exit 1
-          }
-
       # Install Chrome Remote Desktop
       - name: Download Chrome Remote Desktop Host
         run: |
@@ -96,14 +61,13 @@ jobs:
         run: |
           $token = "${{ github.event.inputs.CODE }}"
           $pin   = "${{ github.event.inputs.PIN }}"
-          $name  = "${{ github.event.inputs.NAME }}"
 
           $exe = "${env:ProgramFiles(x86)}\Google\Chrome Remote Desktop\CurrentVersion\remoting_start_host.exe"
 
           & $exe `
             --code="$token" `
             --redirect-url="https://remotedesktop.google.com/_/oauthredirect" `
-            --name="$name" `
+            --name=$env:COMPUTERNAME `
             --pin="$pin"
 
       # Keep alive + countdown
